@@ -1067,6 +1067,61 @@ the formulas in Prolog, lowers the data flow, and **declares** the control: a sw
 linear solve. Each declaration is one generic loop per backend, and that is the whole of what stays
 hand-written.
 
+## 5.13 Templates: where the generated text should live
+
+At the commit this chapter is pinned to, `array_gen.pl` writes all of its Python with `format/2`, as
+in the `expr/3` clauses of section 5.4. That suits short fragments, where the Prolog clause and the
+text it writes sit on the same line and read together. It suits longer output less well. A module
+header, a function wrapper or a loop body becomes a run of format strings, and quotes, braces and
+`~` have to be escaped inside them.
+
+UnifyWeaver already has two template systems for this, and its other targets use them.
+
+**Mustache files**, read by [`template_system.pl`][tsys]. A `.mustache` file is plain text with
+`{{name}}` placeholders. Its `{{match}}`/`{{case}}` blocks compare a value against literal strings,
+so one file can hold several named pieces and act as a small library. The Go target keeps one Go
+body for each WAM instruction this way, in [`body_construction.go.mustache`][gomustache]:
+
+```
+{{match instr}}
+{{case PutConstant}}
+        vm.putReg(i.Ai, i.C)
+        vm.PC++
+        return true
+{{case PutValue}}
+        val := vm.getReg(i.Xn)
+        ...
+```
+
+**Pattern stache files**, read by [`pattern_stache.pl`][pstache] and specified in
+[`SPEC_pattern_stache.md`][pspec]. A `.stache` file has the same look, but each `{{case}}` value is a
+Prolog term, matched by unification, and the variables it binds can be used in that case's text. The
+file must start with a dialect header. The C++ target picks the code for a head constant by the
+shape of the term, in [`head_constant.cpp.stache`][cppstache]:
+
+```
+{{! dialect(pattern_stache, 1) }}
+{{match op}}{{case head_constant(atom(Esc))}}{{I}}// {{Comment}}
+{{I}}{
+{{I}}    int _m = vm->match_reg_atom("{{Ai}}", "{{Esc}}");
+...
+{{case head_constant(value(CppVal))}}{{I}}// {{Comment}}
+...
+```
+
+The file's extension decides which system reads it, so the two cannot be mixed up.
+
+The trade-off is the usual one. A template is easier to read and needs far less escaping, but it
+moves the output away from the logic that decides it. So the rule this book follows is: longer
+stretches of generated code go in template files, each template stays small and composable, and
+short fragments such as one elementwise expression can stay inline in the generator. The choice
+between the two systems follows the dispatch: a fixed piece picked by name fits mustache, and a
+piece picked by the shape of a Prolog term, as `expr/3` dispatches on `col(E)` or `A + B`, could
+fit pattern stache.
+
+Moving the prototype's generator onto the templates is under way on the prototype's branch, with
+the aim of leaving the generated code, and so the parity checks of section 5.10, unchanged.
+
 ## Sources
 
 All pinned at UnifyWeaver commit `eec01d4`, in `prototypes/embedding_student_sweep/`:
@@ -1080,6 +1135,9 @@ All pinned at UnifyWeaver commit `eec01d4`, in `prototypes/embedding_student_swe
   the hop kernel as sweeps][sweeps], [conjugate gradients][cg], [the implicit gradient and a declared
   loop][implicit]
 - Results files: [array checks on the GPU][gpujson], [sweep checks on the GPU][sweepsgpu]
+- Template systems, on UnifyWeaver `main` at `3c1036a`: [`template_system.pl`][tsys],
+  [`pattern_stache.pl`][pstache], [the pattern stache specification][pspec], and two templates of
+  other targets, [Go][gomustache] and [C++][cppstache]
 - [Declarative model status][dmstatus] on UnifyWeaver `main`: how a Prolog-specified model is compiled
   and trained by the existing targets
 
@@ -1099,3 +1157,8 @@ All pinned at UnifyWeaver commit `eec01d4`, in `prototypes/embedding_student_swe
 [gpujson]: https://github.com/s243a/UnifyWeaver/blob/eec01d47b113c633381ddf53fdb8a2faf513fb16/prototypes/embedding_student_sweep/results_prolog_arrays_gpu.json
 [sweepsgpu]: https://github.com/s243a/UnifyWeaver/blob/eec01d47b113c633381ddf53fdb8a2faf513fb16/prototypes/embedding_student_sweep/results_prolog_sweeps_gpu.json
 [dmstatus]: https://github.com/s243a/UnifyWeaver/blob/3c1036a2c2f9d699db5f0fc78adc0a917c779dae/docs/DECLARATIVE_MODEL_STATUS.md
+[tsys]: https://github.com/s243a/UnifyWeaver/blob/3c1036a2c2f9d699db5f0fc78adc0a917c779dae/src/unifyweaver/core/template_system.pl
+[pstache]: https://github.com/s243a/UnifyWeaver/blob/3c1036a2c2f9d699db5f0fc78adc0a917c779dae/src/unifyweaver/core/pattern_stache.pl
+[pspec]: https://github.com/s243a/UnifyWeaver/blob/3c1036a2c2f9d699db5f0fc78adc0a917c779dae/docs/design/SPEC_pattern_stache.md
+[gomustache]: https://github.com/s243a/UnifyWeaver/blob/3c1036a2c2f9d699db5f0fc78adc0a917c779dae/templates/targets/go_wam/step/body_construction.go.mustache
+[cppstache]: https://github.com/s243a/UnifyWeaver/blob/3c1036a2c2f9d699db5f0fc78adc0a917c779dae/templates/targets/cpp_wam/lowered/head_constant.cpp.stache
