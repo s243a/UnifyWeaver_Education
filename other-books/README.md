@@ -14,6 +14,7 @@ This folder contains educational materials for additional targets and specialize
 |------|-------|--------|
 | [book-semantic-geometry](book-semantic-geometry/) | Metric geometry for semantic search — embeddings, density, trees | 🚧 Initial |
 | [book-package-resolver](book-package-resolver/) | Package / ABI dependency resolution in Prolog, compiled to many targets | 🚧 Initial |
+| [book-tree-circuits-gpu](book-tree-circuits-gpu/) | Folder trees as resistor networks; lowering the model from Prolog to JAX/PyTorch on the GPU | 📝 Outline |
 
 ### GUI & Frontend Generation
 | Book | Topic | Status |
