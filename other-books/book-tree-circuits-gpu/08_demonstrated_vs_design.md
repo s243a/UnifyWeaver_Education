@@ -39,7 +39,8 @@ what is design only, and the open questions a reader could take up.
      seeds.
    - A fix for fp16 as lowered on trees with folders of more than 255 neighbours (computing the
      network in 32-bit worked as an experiment and is not in the code).
-   - A batched conjugate-gradient loop that handles rows of zeros (chapter 5, section 5.8).
+   - The batched conjugate-gradient fix for rows of zeros on the GPU (fixed and checked on the CPU;
+     chapter 5, section 5.8).
 3. **Open questions**
    - Combining the degree leak, the folder prior and the combined softmax.
    - Where the fat tail comes from.

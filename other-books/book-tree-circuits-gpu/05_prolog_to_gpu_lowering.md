@@ -801,10 +801,21 @@ chapter 2 with one zero row and one nonzero row, shows both outcomes:
   the loop runs all 5,000 steps, and by the end the nonzero row is not finite either.
 
 The fix belongs in the code, not in the spec's reader: freeze rows that have finished, **and** guard
-their denominators before dividing, then test a batch that mixes zero and nonzero rows. Until then,
-read this section as a demonstration of `iterate` and `linear_solve`, not as a batched solver. The
-first form, `solve_cg`, uses the library's own conjugate gradients on JAX and is not part of this
-re-enactment.
+their denominators before dividing, then test a batch that mixes zero and nonzero rows. At the commit
+this chapter is pinned to, read this section as a demonstration of `iterate` and `linear_solve`, not
+as a batched solver. The first form, `solve_cg`, uses the library's own conjugate gradients on JAX and
+is not part of this re-enactment.
+
+**Fixed later, on the CPU.** A later commit on the prototype's branch, [`0dd0bd9`][cgfix], made that
+fix. A check on five right-hand sides, two of them all zeros, found the fault in three places: the
+loop written in the spec on both backends, and the two hand-written PyTorch loops. JAX's own solver
+was never affected. The fix adds an elementwise goal `positive(X)`, 1 where `X > 0` and 0 elsewhere.
+`cg_step` now takes the right-hand side and tolerance, decides per item whether it is still live,
+replaces a finished item's denominators by 1 **before** the division, and carries its state over
+unchanged, so no `NaN` is ever made. All nine routes then pass: the zero rows come out exactly zero,
+the other rows are within 7e-13 of a dense solve, and gradients agree to 2e-12. Two things remain: a
+row that breaks down while still far from its answer is frozen without a warning, and the check has
+not been run on the GPU.
 
 ### Why `linear_solve` matters: the gradient
 
@@ -1038,8 +1049,7 @@ From the prototype's own list of open items, [`TODO.md`][todo]:
   gradients works for that operator only. The fix is an `apply(Rule, Args, Out)` goal.
 - **Convergence item by item.** `iterate` stops when every item has converged; converged items keep
   iterating on a residual near zero, and a row of zeros divides `0/0` on its first step (section
-  5.8). The fix is a `where` goal that freezes finished rows, with their denominators guarded before
-  the division, and a test on a batch that mixes zero and nonzero rows.
+  5.8). Fixed later on the CPU, as section 5.8 describes; the GPU check is still to run.
 - **The earlier rules still call the hand-written kernels**, with the lowered versions beside them, so
   that the earlier checks keep testing what they tested.
 - **Sizes in the shape checker** (section 5.9).
@@ -1119,8 +1129,22 @@ between the two systems follows the dispatch: a fixed piece picked by name fits 
 piece picked by the shape of a Prolog term, as `expr/3` dispatches on `col(E)` or `A + B`, could
 fit pattern stache.
 
-Moving the prototype's generator onto the templates is under way on the prototype's branch, with
-the aim of leaving the generated code, and so the parity checks of section 5.10, unchanged.
+A later commit on the prototype's branch, [`781b8dd`][tplmove], moved both of the prototype's
+generators onto the templates this way. Module skeletons and small named parts went into mustache
+files, the second used as a library through `{{match part}}`. Turning one body goal into one Python
+statement went into four small pattern stache files, eighteen cases in all, each case written as the
+goal's own shape:
+
+```
+{{case gather(A, index(Name), Out)}}    {{Out}} = K.gather({{A}}, "{{Name}}")
+```
+
+The Prolog side now checks each goal and hands the template a ground goal; it no longer writes
+Python statements. The elementwise expressions of section 5.4 stayed inline, as the rule above
+suggests. The generated code is byte for byte the same as before, so every parity check still passes.
+One lesson for template users: rendering a pattern stache file got markedly slower as its case count
+grew (8.1 ms a render with 20 cases against 0.24 ms with 5), which is why the statements are split
+over four files.
 
 ## Sources
 
@@ -1162,3 +1186,5 @@ All pinned at UnifyWeaver commit `eec01d4`, in `prototypes/embedding_student_swe
 [pspec]: https://github.com/s243a/UnifyWeaver/blob/3c1036a2c2f9d699db5f0fc78adc0a917c779dae/docs/design/SPEC_pattern_stache.md
 [gomustache]: https://github.com/s243a/UnifyWeaver/blob/3c1036a2c2f9d699db5f0fc78adc0a917c779dae/templates/targets/go_wam/step/body_construction.go.mustache
 [cppstache]: https://github.com/s243a/UnifyWeaver/blob/3c1036a2c2f9d699db5f0fc78adc0a917c779dae/templates/targets/cpp_wam/lowered/head_constant.cpp.stache
+[cgfix]: https://github.com/s243a/UnifyWeaver/commit/0dd0bd973858d9081b6be332bfb1684f37ac858b
+[tplmove]: https://github.com/s243a/UnifyWeaver/commit/781b8ddea8266404dd1f56e90f635aa3b12c48eb
