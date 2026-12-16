@@ -60,8 +60,8 @@ and the current model each mean.
 ## 2.2 A re-ranker is a kernel on the tree
 
 The student (chapter 4) gives each item a probability `q(f')` over folders. A re-ranker moves some of
-that weight to nearby folders. Every re-ranker in the book is linear in `q`
-([design note, "Theory"][design]):
+that weight to nearby folders. Every fixed re-ranker in the book, and every weighted sum of them such
+as the two-leak mix of section 2.10, is linear in `q` ([design note, "Theory"][design]):
 
     score(f) = Σ_f' q(f') · K(f | f')
 
@@ -71,6 +71,10 @@ of 120 have a top-10 pick within two hops of the right folder. Spreading weight 
 those near misses lift the folders around them.
 
 Two families of `K` were tried: the hop kernel and the leaky network.
+
+The combined model of chapter 4 is the exception. It adds the logs of the student's score, the hop
+score and the network score, and then applies a softmax. A log followed by a softmax is not linear,
+so that model is not a kernel in this sense, though each of its inputs is.
 
 ## 2.3 The hop kernel
 
@@ -153,9 +157,9 @@ root-mean-square log error of 0.06. Two things follow:
 
 The hop kernel has no such dependence: it keeps the same `r` per hop whatever the folder.
 
-## 2.6 Why the hop kernel is not a resistor network
+## 2.6 The hop kernel as a network
 
-The hop kernel can still be written as a network. With unit edges, give a folder with `d` neighbours
+The hop kernel can be written as a network. With unit edges, give a folder with `d` neighbours
 the leak
 
     g(d) = (1 - r)(1/r - (d - 1))
@@ -179,12 +183,42 @@ a folder's degree has median 1, 90th percentile 4, 99th percentile 13, and maxim
 At the re-ranker's temperature, 0.5, the leak is 6.389 at a folder with one neighbour, 0.336 at eight
 neighbours, -0.528 at nine and -137.1 at the 167-neighbour folder. The identity still holds to
 rounding error with the negative leaks; it is a linear system that solves, but not a passive resistor
-network. That is the exact sense in which the hop kernel and the leaky network are different objects,
-and why one cannot be tuned into the other.
+network.
 
-What the negative leak does is easy to see. A busy folder under the hop kernel pumps current back in,
-so it passes the full `r` along every one of its many edges. That is a hub broadcasting: the weight
-that lands on it is sent out to all its neighbours, and it keeps very little.
+What the negative leak does is easy to see. A busy folder in this picture pumps current back in, so it
+passes the full `r` along every one of its many edges. That is a hub broadcasting: the weight that
+lands on it is sent out to all its neighbours, and it keeps very little.
+
+### A passive version exists
+
+The negative leaks belong to one picture only: unit edges, read as voltage. They do not mean that the
+hop kernel lies outside passive circuits. A reviewer of this chapter gave an exact passive version for
+any tree, read as collected current (the current model of section 2.8). Let
+
+    Z_u = Σ_v r^hops(u, v)
+
+be the hop kernel's normaliser at folder `u`, the same number the first of the two passes in section
+2.3 computes. Then use
+
+    leak:  g_u = Z_u
+    edge:  c_uv = r · Z_u · Z_v / (1 - r²)
+
+and read `g_u · V_u`. Every leak and every conductance is positive, and the collected currents are
+exactly the normalised hop scores `Σ_f' q(f') · r^hops(f, f') / Z_f'`. The reviewer checked a star
+with 12 leaves at `r = 1/2`: the unit-edge picture needs a leak of -4.5 at the centre, and the
+weighted one is positive everywhere and exact. For this chapter it was also checked on the six-folder
+tree of section 2.8 at `T = 0.5` and `T = 1` and on three random trees of 300 folders at `T = 0.5`.
+The largest difference from the hop scores was 1.1e-16 in every case.
+
+In this version the broadcasting shows up as edges instead of a negative leak. `Z` is large at a busy
+folder and near it, and an edge's conductance grows with `Z` at both ends, so a hub's edges are very
+good conductors.
+
+So the precise statement is narrower than "the hop kernel is not a resistor network". It is not a
+unit-edge network read as voltage, at any temperature where some folder has more than `1 + 1/r`
+neighbours. And none of the edge and leak forms tuned in the experiments (unit or degree-based edges,
+leaks uniform or growing with degree) has the weighted form above, so tuning those families could not
+reach the hop kernel exactly.
 
 ## 2.7 Resistance from degree, and a semantic term
 
@@ -413,8 +447,10 @@ for the long one.
 
 ## 2.11 What is shown here, and what is not
 
-- **Shown:** the hop kernel is exactly a network with negative leaks at busy folders (to rounding
-  error, five temperatures); the two passes reproduce the dense hop kernel; on networks with unequal
+- **Shown:** with unit edges the hop kernel needs negative leaks at busy folders (exact to rounding
+  error at five temperatures), while a weighted network with positive leaks and conductances, read as
+  current, reproduces it exactly (checked on small and random trees, not on the sweep's tree); the two
+  passes reproduce the dense hop kernel; on networks with unequal
   leaks, the voltage and current models give different rankings, and the current model is ahead or
   level everywhere. All on one tree: 6,174 folders and 21,283 WordNet noun items, five seeds per
   student.
@@ -428,7 +464,8 @@ for the long one.
 
 | Result | Value |
 | --- | --- |
-| Hop kernel as a network | leak `(1 - r)(1/r - (d - 1))`, negative above `d = 1 + 1/r`; 133 folders (2.2%) at `T = 0.5` |
+| Hop kernel as a unit-edge network, read as voltage | leak `(1 - r)(1/r - (d - 1))`, negative above `d = 1 + 1/r`; 133 folders (2.2%) at `T = 0.5` |
+| Hop kernel as a weighted network, read as current | leak `Z_u`, edge `r·Z_u·Z_v/(1 - r²)`, all positive, exact |
 | Two passes against the dense hop kernel | within 2e-16 to 8e-16 |
 | Per-hop factor estimate against the learned network | root-mean-square log error 0.06 |
 | Leak's share of the denominator on the learned network | 60 to 89% |

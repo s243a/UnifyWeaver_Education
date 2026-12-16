@@ -25,12 +25,21 @@ what is design only, and the open questions a reader could take up.
    - Parity of the lowered code on the GPU on the random-tree fixture.
    - The resident training loop's checks and throughput on the GPU (draft PR #4487).
    - 16-bit accuracy on the CPU; the cost model fitted on one machine.
+   - 16-bit on the GPU on random trees up to 4,000,000 folders, with the largest batch and peak memory
+     per variant under a fixed memory cap.
+   - A short training run on the CPU in 32-bit and mixed 16-bit, and an accounting of where a training
+     step's memory goes.
 2. **Design or not yet run**
    - Moving the lowering into the compiler beside the declarative-model targets.
    - Joining the re-ranker spec to the resident training loop; epochs, held-out selection and
      checkpoints declared.
    - The bounded local solve for a million folders.
-   - 32-bit training; precision checks on the trained checkpoint on the GPU; peak memory by variant.
+   - Precision checks on the trained checkpoint on the GPU; end-to-end training on the GPU; the
+     training step's peak memory on the card; full-length reduced-precision training with several
+     seeds.
+   - A fix for fp16 as lowered on trees with folders of more than 255 neighbours (computing the
+     network in 32-bit worked as an experiment and is not in the code).
+   - A batched conjugate-gradient loop that handles rows of zeros (chapter 5, section 5.8).
 3. **Open questions**
    - Combining the degree leak, the folder prior and the combined softmax.
    - Where the fat tail comes from.

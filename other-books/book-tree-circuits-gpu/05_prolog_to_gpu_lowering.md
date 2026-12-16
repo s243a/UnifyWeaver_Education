@@ -780,6 +780,32 @@ def iterate(self, step, state, args, stop, stop_args, max_steps):
 On JAX the loop is `jax.lax.while_loop`, compiled once and run on the device. On PyTorch it is a
 plain Python loop.
 
+### A prototype, not a reusable solver: rows that are already done
+
+This form shows that a loop can be declared in the spec. It is not yet a solver to reuse, because of
+what happens to a row (one item) that has nothing left to do. `cg_step` divides by `PAP` and by `RZ`
+for every row, every step. For a row whose right-hand side is all zeros, `cg_start` sets the residual
+and search direction to zero, so `PAP` and `RZ` are both zero and the very first step computes `0/0`.
+A row that converges exactly can reach the same division later. Such rows are not rare: a batch can
+hold an item with no weight to spread, and the adjoint solve that gives the gradient
+(`linear_solve`, below) can receive rows of zeros too.
+
+What happens next depends on the stopping test, which takes the largest excess residual over the
+batch. A NumPy re-enactment of exactly these steps, written for this book on the six-folder tree of
+chapter 2 with one zero row and one nonzero row, shows both outcomes:
+
+- the zero row is `NaN` after one step;
+- with a JAX-style test ("go on while the excess is above zero") the `NaN` makes the test false, so
+  the loop stops after one step and the other row's answer is wrong by 0.13;
+- with the PyTorch-style test ("stop when the excess is at or below zero") the test never passes, so
+  the loop runs all 5,000 steps, and by the end the nonzero row is not finite either.
+
+The fix belongs in the code, not in the spec's reader: freeze rows that have finished, **and** guard
+their denominators before dividing, then test a batch that mixes zero and nonzero rows. Until then,
+read this section as a demonstration of `iterate` and `linear_solve`, not as a batched solver. The
+first form, `solve_cg`, uses the library's own conjugate gradients on JAX and is not part of this
+re-enactment.
+
 ### Why `linear_solve` matters: the gradient
 
 Training through a solve needs its gradient. Differentiating through every iteration of the loop
@@ -1011,14 +1037,18 @@ From the prototype's own list of open items, [`TODO.md`][todo]:
 - **Higher-order goals.** `cg_step` calls `leaky_matvec` by name, so the spec-written conjugate
   gradients works for that operator only. The fix is an `apply(Rule, Args, Out)` goal.
 - **Convergence item by item.** `iterate` stops when every item has converged; converged items keep
-  iterating on a residual near zero. The fix is a `where` goal that freezes their rows.
+  iterating on a residual near zero, and a row of zeros divides `0/0` on its first step (section
+  5.8). The fix is a `where` goal that freezes finished rows, with their denominators guarded before
+  the division, and a test on a batch that mixes zero and nonzero rows.
 - **The earlier rules still call the hand-written kernels**, with the lowered versions beside them, so
   that the earlier checks keep testing what they tested.
 - **Sizes in the shape checker** (section 5.9).
 - **Top-k ties in PyTorch** (section 5.5).
 - **Training beyond one batch**: epochs, held-out selection and checkpoints are left to the resident
   training loop of [UnifyWeaver PR #4487][pr4487], so there is one loop, not two.
-- **32-bit training.** The update loop was compared in 64-bit only. Chapter 7 covers precision.
+- **32-bit training.** At the commit this chapter is pinned to, the update loop was compared in 64-bit
+  only. A later short run on the CPU trained in 32-bit and in mixed 16-bit; chapter 7 has the
+  results. End-to-end training on the GPU has not been run.
 - **Into the compiler.** All of this lives in the prototype folder; the plan is to move it under
   `src/unifyweaver/targets/` and share the expression lowering with the existing declarative-model
   targets.
