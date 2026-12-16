@@ -11,9 +11,9 @@ Re-ranking a folder tree as a resistor network, and lowering the model from Prol
 
 ## Status: 📝 Outline
 
-This is an **outline**, not prose. Each chapter page states its purpose, lists its sections, collects
-the key results with the numbers exactly as the sources state them, and links the sources pinned at a
-commit. The chapters will be written from those sources later. Where a source is a draft pull request,
+Mostly an **outline**. Chapter 5 is written out as a draft; each other chapter page states its
+purpose, lists its sections, collects the key results with the numbers exactly as the sources state
+them, and links the sources pinned at a commit. Those chapters will be written from the sources later. Where a source is a draft pull request,
 the link is to that pull request's head commit at the time of writing, so it keeps working after the
 branch moves or is deleted.
 
@@ -42,7 +42,7 @@ committed before it was run, and the results say plainly where the plan's reason
 2. [Folder trees as circuits](02_folder_trees_as_circuits.md) - the resistor analogy, the hop kernel, the leaky network, the per-hop factor, readouts - *outline*
 3. [What a fitted exponent means](03_what_a_fitted_exponent_means.md) - three proposed reasons for an exponent near 2, and why it was standing in for a prior on where weight lands - *outline*
 4. [The student and the re-ranker](04_student_and_reranker.md) - the margin loss, the re-rankers compared, the combined softmax, and the tail that no re-ranker shortens - *outline*
-5. [Prolog to GPU: a three-tier lowering](05_prolog_to_gpu_lowering.md) - elementwise rules, declared array steps, named kernels, declared sweeps and loops, implicit gradients, parity - *outline*
+5. [Prolog to GPU: a three-tier lowering](05_prolog_to_gpu_lowering.md) - elementwise rules, declared array steps, named kernels, declared sweeps and loops, implicit gradients, the shape checker, parity - *draft*
 6. [Training on the device](06_training_on_the_device.md) - the resident training loop, step-for-step CPU and GPU agreement, what the loop refuses, throughput - *outline*
 7. [GPU cost and precision](07_gpu_cost_and_precision.md) - a cost model for CPU and GPU placement, memory at a million folders, and 16-bit results - *outline*
 8. [Demonstrated vs design](08_demonstrated_vs_design.md) - what has been run, what is design, and the open questions - *outline*
