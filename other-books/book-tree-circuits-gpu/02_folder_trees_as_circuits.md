@@ -247,8 +247,10 @@ That makes it a natural stopping rule, or a loss, that stays cheap at a million 
 has been built.
 
 There is a statistical-mechanics reading of this energy. Take two Gaussian distributions with the
-same covariance `kT · (L + G)⁻¹` and means `δ` apart: the KL divergence between them is exactly the
-excess energy divided by `kT`. That is a precise model for the analogy, the field you get by feeding
+same covariance `kT · (L + G)⁻¹` and means `δ` apart, where `kT` is a single number setting the size
+of the random fluctuations (in physics, Boltzmann's constant times temperature). The Kullback-Leibler
+(KL) divergence between them, a measure of how far apart two distributions are, is exactly the excess
+energy divided by `kT`. That is a precise model for the analogy, the field you get by feeding
 equal random currents in at every folder. It is an interpretation, not a result here. Nothing in the code samples the network, and
 nobody has tested whether folder scores behave like such a field, so this book leaves it out.
 
