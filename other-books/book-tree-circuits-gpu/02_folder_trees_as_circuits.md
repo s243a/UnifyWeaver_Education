@@ -197,6 +197,11 @@ The `F` values come from the far end inward with the ordinary series and paralle
 the same shape as the hop kernel's up pass (section 2.3). For a spread-out `q`, the voltages are a sum
 of one such decay per source.
 
+This rule is about voltage, which is a response, not a share of the weight. The share of a unit
+current that leaves the circuit at `t` is the shunt current `g_t · V_t` (section 2.9), so in log
+terms the current model adds one more term, `ln g_t`, at the folder being scored. With the same leak
+everywhere that term is a constant and the two rankings agree; with different leaks they can differ.
+
 This was checked for this chapter on a random tree of 40 folders, with edge resistances between 0.2
 and 3 and leaks between 0.01 and 1: along a seven-hop path, the product of the divider fractions
 matched the solved voltage to a relative error of 5e-16.
@@ -241,9 +246,10 @@ search space at every step, so the error it drives down is the excess energy of 
 That makes it a natural stopping rule, or a loss, that stays cheap at a million folders. Neither use
 has been built.
 
-There is a statistical-mechanics reading of this energy: with random currents fed in at every folder,
-the voltages fluctuate with the same matrix the re-ranker inverts, and the excess energy becomes a free
-energy. It is an interpretation, not a result here. Nothing in the code samples the network, and
+There is a statistical-mechanics reading of this energy. Take two Gaussian distributions with the
+same covariance `kT · (L + G)⁻¹` and means `δ` apart: the KL divergence between them is exactly the
+excess energy divided by `kT`. That is a precise model for the analogy, the field you get by feeding
+equal random currents in at every folder. It is an interpretation, not a result here. Nothing in the code samples the network, and
 nobody has tested whether folder scores behave like such a field, so this book leaves it out.
 
 ## 2.7 The hop kernel as a network
