@@ -244,7 +244,8 @@ For any other guess `V = V* + δ`, with `δ` its gap from the solution `V*`, exp
 The middle term is zero because `(L + G)V* = q`, so the extra energy is exactly
 
     E(V) - E(V*) = ½ Σ_edges c (δ_i - δ_j)²  +  ½ Σ_f g_f δ_f²
- It is a sum of local terms, one pass over the edges and leaks, and needs no
+
+It is a sum of local terms, one pass over the edges and leaks, and needs no
 eigenvectors. The conjugate-gradient solve of chapter 5 minimises exactly this quantity over its
 search space at every step, so the error it drives down is the excess energy of its current guess.
 That makes it a natural stopping rule, or a loss, that stays cheap at a million folders. Neither use
