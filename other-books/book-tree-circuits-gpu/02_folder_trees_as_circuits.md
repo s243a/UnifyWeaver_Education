@@ -8,7 +8,7 @@ This documentation is dual-licensed under MIT and CC-BY-4.0.
 # Chapter 2: Folder trees as circuits
 
 **Status:** draft. The results are the sources' own numbers, at the commits pinned in the links.
-The six-folder example in section 2.8 was worked out for this chapter, and its numbers can be
+The six-folder example in section 2.9 was worked out for this chapter, and its numbers can be
 checked by hand or with a few lines of NumPy.
 
 This chapter is about one idea: every re-ranker in the book spreads the student's weight over the
@@ -19,8 +19,8 @@ circuit? And, for a given circuit, what do you read off it: the **voltage** at e
 solve the same equations and can still rank folders in completely different orders.
 
 The chapter starts with the resistor analogy in general (2.1), then builds the folder-tree circuit
-one piece at a time (2.2 to 2.7), then spends most of its length on the voltage model and the
-current model (2.8 and 2.9), and ends with two decay ranges and the limits (2.10 and 2.11).
+one piece at a time (2.2 to 2.8), then spends most of its length on the voltage model and the
+current model (2.9 and 2.10), and ends with two decay ranges and the limits (2.11 and 2.12).
 
 ## 2.1 The resistor analogy in general
 
@@ -54,14 +54,14 @@ Two more entries in the dictionary matter for this book ([theory notes][resistor
   bridge circuit (edges a–c 1, a–d 2, c–d 1, c–b 2, d–b 1): `V_c = 2/5`, `V_d = 3/5`, effective
   conductance `7/5`, escape probability `7/15`, and `Var(X_a) = 5/7`.
 
-The random-walk entry is the one to keep in mind. Section 2.8 uses it to say what the voltage model
+The random-walk entry is the one to keep in mind. Section 2.9 uses it to say what the voltage model
 and the current model each mean.
 
 ## 2.2 A re-ranker is a kernel on the tree
 
 The student (chapter 4) gives each item a probability `q(f')` over folders. A re-ranker moves some of
 that weight to nearby folders. Every fixed re-ranker in the book, and every weighted sum of them such
-as the two-leak mix of section 2.10, is linear in `q` ([design note, "Theory"][design]):
+as the two-leak mix of section 2.11, is linear in `q` ([design note, "Theory"][design]):
 
     score(f) = Σ_f' q(f') · K(f | f')
 
@@ -129,7 +129,7 @@ thrown away." The size of the leaks sets the range. A large leak drains the curr
 went in, so the weight stays close to the student's picks. A small leak lets the current travel
 before it drains, so the weight spreads further.
 
-There is one more way to see the same system, which section 2.8 needs. The voltages `V` are the ones
+There is one more way to see the same system, which section 2.9 needs. The voltages `V` are the ones
 that minimise
 
     E(V) = ½ Σ_edges c (V_i - V_j)²  +  ½ Σ_f g_f V_f²  -  Σ_f q(f) V_f
@@ -157,7 +157,96 @@ root-mean-square log error of 0.06. Two things follow:
 
 The hop kernel has no such dependence: it keeps the same `r` per hop whatever the folder.
 
-## 2.6 The hop kernel as a network
+## 2.6 What adds along a path
+
+Section 2.1 gave the series rule: resistances add, as variances do. That rule is about how uncertain
+a difference is. What a re-ranker reads is something else: how far a voltage falls between the folder
+where weight goes in and the folder being scored. On a leaky tree a different quantity adds along the
+path, and this section says which one, when it reduces to adding resistances, and when to adding their
+logarithms.
+
+### Resistances add: the variance rule
+
+With no leaks, the resistance between two folders on a tree is the sum of the edge resistances on the
+path between them, since a tree has only one path. In the Gaussian-field reading of section 2.1, that
+sum is the variance of the difference between the two folders' values. It says how uncertain the
+difference is, not how much weight reaches the second folder.
+
+### Attenuation adds: the voltage-divider rule
+
+Feed current in at one folder `s` and follow the path to a folder `t`. Take one edge on that path,
+from folder `u` to folder `v`, with resistance `R`. Let `F_v` be the resistance to ground of
+everything on `v`'s side of that edge: `v`'s leak, in parallel with each of `v`'s other branches,
+where each branch is its edge resistance in series with that branch's own `F`. On a tree the far side
+is joined to the rest only through this one edge, so the edge and `F_v` form a voltage divider:
+
+    V_v / V_u = F_v / (R + F_v)
+
+Each `F` already includes everything beyond it, so the dividers along the path do not disturb one
+another, and they multiply:
+
+    V_t / V_s = ∏ over path edges  F / (R + F)
+
+Taking logs turns the product into a sum. The quantity that adds is the edge's **attenuation**
+
+    a = ln(1 + R / F)
+
+which belongs to the edge together with its load, not to the edge alone. It is a voltage-divider
+rule for successive stages, the way decibels add along a chain of amplifiers, not a resistance rule.
+The `F` values come from the far end inward with the ordinary series and parallel rules, in one pass of
+the same shape as the hop kernel's up pass (section 2.3). For a spread-out `q`, the voltages are a sum
+of one such decay per source.
+
+This was checked for this chapter on a random tree of 40 folders, with edge resistances between 0.2
+and 3 and leaks between 0.01 and 1: along a seven-hop path, the product of the divider fractions
+matched the solved voltage to a relative error of 5e-16.
+
+**Two readings of the same factor.** The fraction `F / (R + F)` is a probability whose odds are
+`F : R`, so `R / F` is the odds against getting through and each attenuation is
+`ln(1 + odds against)`. And since a voltage is a hitting probability (section 2.1), each factor is the
+chance that a walk gets past the next edge, given that it got this far: on a tree the walk has to pass
+every folder on the path. The factors are conditional probabilities, so this is the chain rule, and
+their logs add like surprisals on the probability trees of the [theory notes][resistor] (section 6),
+or like `r = -ln p` in their reliability series.
+
+**When it is a resistance rule after all.** The attenuation has two limits:
+
+- **Weak leak,** `R` much smaller than `F`: `a ≈ R / F`. Resistances add, each weighted by the
+  admittance beyond it.
+- **Strong leak,** `R` much larger than `F`: `a ≈ ln R - ln F`. The logarithms of the resistances
+  add, plus one load term per folder.
+
+The hop kernel at `T = 0.5` charges 2 nats per hop, so `R / F ≈ 6.4`: closer to the strong-leak
+limit.
+
+**How this fits sections 2.3, 2.5 and 2.7.** The per-hop factor of section 2.5, `c / (g + Σc)`, is
+this exact factor with every branch beyond replaced by its own edge conductance, as if the folders
+beyond it were grounded. A branch never conducts more than its first edge, so the estimate is never
+above the exact factor; on the random tree above it ranged from 0.32 of the exact value up to equal.
+The hop kernel charges every edge the same `1/T`. A real network charges `ln(1 + R / F)`, which is
+larger where a big subtree hangs beyond the edge, because `F` is small there. Matching the hop kernel
+means cancelling that difference, which is what the negative leaks of section 2.7, or the
+`Z`-weighted edges of its passive version, do.
+
+### The error of a solve is an excess energy
+
+Section 2.4 wrote the network's voltages as the minimum of the energy `E(V)`. For any other guess
+`V`, with `δ = V - V*` its gap from the solution `V*`, the extra energy is exactly
+
+    E(V) - E(V*) = ½ Σ_edges c (δ_i - δ_j)²  +  ½ Σ_f g_f δ_f²
+
+because `E` is quadratic. It is a sum of local terms, one pass over the edges and leaks, and needs no
+eigenvectors. The conjugate-gradient solve of chapter 5 minimises exactly this quantity over its
+search space at every step, so the error it drives down is the excess energy of its current guess.
+That makes it a natural stopping rule, or a loss, that stays cheap at a million folders. Neither use
+has been built.
+
+There is a statistical-mechanics reading of this energy: with random currents fed in at every folder,
+the voltages fluctuate with the same matrix the re-ranker inverts, and the excess energy becomes a free
+energy. It is an interpretation, not a result here. Nothing in the code samples the network, and
+nobody has tested whether folder scores behave like such a field, so this book leaves it out.
+
+## 2.7 The hop kernel as a network
 
 The hop kernel can be written as a network. With unit edges, give a folder with `d` neighbours
 the leak
@@ -193,7 +282,7 @@ lands on it is sent out to all its neighbours, and it keeps very little.
 
 The negative leaks belong to one picture only: unit edges, read as voltage. They do not mean that the
 hop kernel lies outside passive circuits. A reviewer of this chapter gave an exact passive version for
-any tree, read as collected current (the current model of section 2.8). Let
+any tree, read as collected current (the current model of section 2.9). Let
 
     Z_u = Σ_v r^hops(u, v)
 
@@ -207,7 +296,7 @@ and read `g_u · V_u`. Every leak and every conductance is positive, and the col
 exactly the normalised hop scores `Σ_f' q(f') · r^hops(f, f') / Z_f'`. The reviewer checked a star
 with 12 leaves at `r = 1/2`: the unit-edge picture needs a leak of -4.5 at the centre, and the
 weighted one is positive everywhere and exact. For this chapter it was also checked on the six-folder
-tree of section 2.8 at `T = 0.5` and `T = 1` and on three random trees of 300 folders at `T = 0.5`.
+tree of section 2.9 at `T = 0.5` and `T = 1` and on three random trees of 300 folders at `T = 0.5`.
 The largest difference from the hop scores was 1.1e-16 in every case.
 
 In this version the broadcasting shows up as edges instead of a negative leak. `Z` is large at a busy
@@ -220,7 +309,7 @@ neighbours. And none of the edge and leak forms tuned in the experiments (unit o
 leaks uniform or growing with degree) has the weighted form above, so tuning those families could not
 reach the hop kernel exactly.
 
-## 2.7 Resistance from degree, and a semantic term
+## 2.8 Resistance from degree, and a semantic term
 
 The fix that was proposed for broadcasting makes an edge's resistance grow with the degrees `n1` and
 `n2` of its two ends ([design note, "Resistance from degree"][design]):
@@ -239,10 +328,10 @@ When `α`, `β` and the leak were trained through the solve, they moved the same
 to 2.0 to 2.2, `β` to about 0 (between -0.3 and +0.2), and the leak to 4 to 7 when fitted on items the
 student had not seen. Training wants hubs penalised much harder than the square-root form, and has no
 use for the description term. Chapter 3 is about what that exponent of about 2 does and does not mean.
-Section 2.8 gives part of the answer: an exponent like that only means something together with the
+Section 2.9 gives part of the answer: an exponent like that only means something together with the
 way the circuit is read.
 
-## 2.8 Two models: voltage and collected current
+## 2.9 Two models: voltage and collected current
 
 Section 2.4 read the score off the leaks, as current. That was a choice. The same solve gives two
 numbers at every folder:
@@ -398,7 +487,7 @@ The worked example shows why. The current model already contains a pull toward f
 leaks. The voltage model has to build that pull into the network instead, by giving busy folders
 small leaks and starving their edges, so that current reaching them piles up rather than draining.
 
-## 2.9 Items as leaves: why current is the natural model
+## 2.10 Items as leaves: why current is the natural model
 
 There is a physical reason to prefer the current model, and it comes from asking what a leak is.
 
@@ -427,7 +516,7 @@ falls to 0.1 to 0.25. The count works at full strength inside the leak and fails
 the scores, because the circuit already damps it: the leak's size does the job a smaller exponent
 would.
 
-## 2.10 Two ranges
+## 2.11 Two ranges
 
 A single leak gives a single decay range. The miss rate against list size is not one exponential:
 two ranges, of about 3 and 50 to 75 folders, fit it well ([design note][design]). So the re-ranker was
@@ -445,7 +534,7 @@ When the hop kernel and the network were offered together as features of one mod
 model kept both: the hop kernel for the short range, and the network, at the smallest leak offered,
 for the long one.
 
-## 2.11 What is shown here, and what is not
+## 2.12 What is shown here, and what is not
 
 - **Shown:** with unit edges the hop kernel needs negative leaks at busy folders (exact to rounding
   error at five temperatures), while a weighted network with positive leaks and conductances, read as
@@ -454,8 +543,14 @@ for the long one.
   leaks, the voltage and current models give different rankings, and the current model is ahead or
   level everywhere. All on one tree: 6,174 folders and 21,283 WordNet noun items, five seeds per
   student.
+- **Shown:** along a tree path, a single source's voltage is the product of voltage-divider
+  fractions, so attenuations `ln(1 + R / F)` add (exact for any tree; checked on one random tree of
+  40 folders); section 2.5's per-hop estimate is never above the exact factor. The excess energy of a
+  guess is `½ Σ c (δ_i - δ_j)² + ½ Σ g δ²` (exact algebra).
+- **Not tried:** the excess energy as a stopping rule or a loss, and the statistical-mechanics reading
+  of section 2.6.
 - **Not shown:** that any of the fitted exponents is a property of folder trees in general. Section
-  2.8 is the reason for caution: each fitted number is tied to the model it was read under.
+  2.9 is the reason for caution: each fitted number is tied to the model it was read under.
 - **Not shown:** the voltage model's best network. Its search stopped at the edge of the grid.
 - **Not tried here:** trees with more than one route between folders. The circuit view covers them,
   but the two passes of section 2.3 do not; chapter 5's conjugate-gradient solve does.
@@ -469,6 +564,8 @@ for the long one.
 | Two passes against the dense hop kernel | within 2e-16 to 8e-16 |
 | Per-hop factor estimate against the learned network | root-mean-square log error 0.06 |
 | Leak's share of the denominator on the learned network | 60 to 89% |
+| Divider product against the solved voltage, seven-hop path, random 40-folder tree | relative error 5e-16 |
+| Section 2.5 estimate against the exact divider factor, same tree | 0.32 to 1.0 of the exact value, never above |
 | Weight kept on the 167-neighbour folder | hop kernel 3%; degree form 36 to 80% |
 | Voltage vs current, equal leaks | identical rankings |
 | Voltage vs current, unequal leaks | top-10 sets differ on 97 to 100% of items |
