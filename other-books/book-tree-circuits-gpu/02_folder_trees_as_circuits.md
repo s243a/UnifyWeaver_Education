@@ -134,8 +134,9 @@ that minimise
 
     E(V) = ½ Σ_edges c (V_i - V_j)²  +  ½ Σ_f g_f V_f²  -  Σ_f q(f) V_f
 
-the heat dissipated in the resistors, less the work done by the current sources. Setting the
-derivative to zero gives back `(L + G) V = q`. So for a given network and a given `q` there is
+half the power dissipated in the resistors, less the power supplied by the current sources (an edge
+dissipates `c (V_i - V_j)²` and a leak `g_f V_f²`). Setting the derivative to zero gives back
+`(L + G) V = q`. So for a given network and a given `q` there is
 exactly one voltage field. Nothing about how it is read changes it.
 
 ## 2.5 The per-hop factor
@@ -235,12 +236,15 @@ means cancelling that difference, which is what the negative leaks of section 2.
 
 ### The error of a solve is an excess energy
 
-Section 2.4 wrote the network's voltages as the minimum of the energy `E(V)`. For any other guess
-`V`, with `δ = V - V*` its gap from the solution `V*`, the extra energy is exactly
+Section 2.4 wrote the network's voltages as the minimum of the energy `E(V) = ½ Vᵀ(L + G)V - qᵀV`.
+For any other guess `V = V* + δ`, with `δ` its gap from the solution `V*`, expanding the quadratic gives
+
+    E(V* + δ) = E(V*) + δᵀ((L + G)V* - q) + ½ δᵀ(L + G)δ
+
+The middle term is zero because `(L + G)V* = q`, so the extra energy is exactly
 
     E(V) - E(V*) = ½ Σ_edges c (δ_i - δ_j)²  +  ½ Σ_f g_f δ_f²
-
-because `E` is quadratic. It is a sum of local terms, one pass over the edges and leaks, and needs no
+ It is a sum of local terms, one pass over the edges and leaks, and needs no
 eigenvectors. The conjugate-gradient solve of chapter 5 minimises exactly this quantity over its
 search space at every step, so the error it drives down is the excess energy of its current guess.
 That makes it a natural stopping rule, or a loss, that stays cheap at a million folders. Neither use
